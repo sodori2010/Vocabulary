@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Day 21 영단어 인터랙티브 학습</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Pretendard', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        .safe-area-padding {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white safe-area-padding overflow-x-hidden">
+
+    <header class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center border-b border-slate-800">
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-indigo-400 truncate">Day 21 영단어 학습 (100개)</h1>
+        <div class="flex items-center space-x-2">
+            <!-- 전체 단어 보기 버튼 -->
+            <button onclick="openAllWordsModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-indigo-300 font-semibold px-3 py-1.5 rounded-xl transition flex items-center shadow-md cursor-pointer active:scale-95 border border-slate-700">
+                📚 전체 단어 보기
+            </button>
+            <div id="progress-indicator" class="text-xs sm:text-sm font-semibold text-slate-400 bg-slate-800 px-3 py-1 rounded-full hidden shrink-0 ml-2">
+                1 / 100
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-3xl mx-auto px-4 sm:px-6 flex-grow flex flex-col justify-center items-center my-6 sm:my-8">
+        
+        <!-- 모드 선택 화면 -->
+        <div id="mode-select-container" class="w-full bg-slate-800/80 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+            <div class="text-4xl sm:text-5xl mb-3">🎯</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Day 21 영단어 학습 시작</h2>
+            <p class="text-sm sm:text-base text-slate-400 mb-6">학습 방식을 선택하고 옵션을 설정해 주세요.</p>
+            
+            <!-- 학습 설정 옵션 (시작 번호 및 암기 건너뛰기) -->
+            <div class="bg-slate-900/70 border border-slate-700/80 rounded-2xl p-4 sm:p-5 mb-6 text-left space-y-4 shadow-inner">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label for="start-number-input" class="text-sm font-bold text-slate-300 flex items-center">
+                        <span class="mr-2">📍</span> 시작 단어 번호 (1 ~ 100):
+                    </label>
+                    <input type="number" id="start-number-input" min="1" max="100" value="1" class="w-full sm:w-28 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white text-center font-bold focus:outline-none focus:border-indigo-500 text-sm">
+                </div>
+                
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between pt-3 border-t border-slate-800 gap-3">
+                    <label class="flex items-center space-x-3 cursor-pointer select-none">
+                        <input type="checkbox" id="skip-completed-checkbox" checked class="w-5 h-5 accent-indigo-600 rounded cursor-pointer">
+                        <span class="text-sm font-semibold text-slate-300">✅ 이미 암기 완료한 단어 건너뛰기</span>
+                    </label>
+                    <button onclick="resetCompletedMemory()" class="text-xs bg-slate-800 hover:bg-rose-950/50 text-rose-400 hover:text-rose-300 px-3 py-1.5 rounded-xl border border-slate-700 hover:border-rose-800 transition cursor-pointer self-start sm:self-auto">
+                        🗑️ 암기 기록 초기화
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
+                <button onclick="startLearning(false)" class="p-5 sm:p-6 bg-slate-900 hover:bg-indigo-950/60 border-2 border-slate-700 hover:border-indigo-500 rounded-2xl transition-all flex flex-col items-center group shadow-lg cursor-pointer active:scale-95">
+                    <span class="text-3xl mb-2">📋</span>
+                    <span class="text-lg sm:text-xl font-bold text-white group-hover:text-indigo-300">순서대로 학습</span>
+                    <span class="text-xs text-slate-400 mt-1">지정한 번호부터 차례대로</span>
+                </button>
+                <button onclick="startLearning(true)" class="p-5 sm:p-6 bg-slate-900 hover:bg-indigo-950/60 border-2 border-slate-700 hover:border-indigo-500 rounded-2xl transition-all flex flex-col items-center group shadow-lg cursor-pointer active:scale-95">
+                    <span class="text-3xl mb-2">🔀</span>
+                    <span class="text-lg sm:text-xl font-bold text-white group-hover:text-indigo-300">랜덤(Shuffle) 학습</span>
+                    <span class="text-xs text-slate-400 mt-1">단어를 무작위로 섞어서 학습</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 학습 진행 화면 -->
+        <div id="study-container" class="w-full flex flex-col items-center hidden">
+            
+            <div id="word-meta" class="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-indigo-300 uppercase tracking-wider bg-indigo-950/60 border border-indigo-800/50 px-4 py-1.5 rounded-full shadow-inner">
+                Word #1
+            </div>
+
+            <!-- 영어 단어 -->
+            <div class="text-center w-full px-2 mb-4 sm:mb-6">
+                <h2 id="word-display" class="text-4xl sm:text-6xl md:text-7xl font-extrabold text-white tracking-tight break-words drop-shadow-md py-2 sm:py-4">
+                    activity
+                </h2>
+            </div>
+
+            <!-- 발음 재생 및 뜻 보기 버튼 영역 -->
+            <div class="flex flex-wrap items-center justify-center gap-3 mb-6 sm:mb-8">
+                <!-- 발음 재생 버튼 -->
+                <button onclick="playCurrentAudio()" class="group relative inline-flex items-center justify-center py-3.5 px-6 sm:p-5 overflow-hidden font-medium text-white transition-all duration-300 bg-indigo-600 rounded-2xl sm:rounded-3xl shadow-lg hover:bg-indigo-500 active:scale-95 focus:outline-none focus:ring-4 focus:ring-indigo-400 cursor-pointer">
+                    <span class="absolute top-0 right-0 w-12 h-12 -mt-3 -mr-3 bg-indigo-400 rounded-full blur opacity-50 group-hover:opacity-100 transition"></span>
+                    <svg class="w-6 h-6 sm:w-8 sm:h-8 mr-2 text-white animate-pulse" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <span class="text-base sm:text-xl font-bold">발음 듣기 (🔊)</span>
+                </button>
+
+                <!-- 뜻 보기 / 가리기 토글 버튼 -->
+                <button id="toggle-meaning-btn" onclick="toggleMeaning()" class="group relative inline-flex items-center justify-center py-3.5 px-6 sm:p-5 overflow-hidden font-medium text-white transition-all duration-300 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-2xl sm:rounded-3xl shadow-lg active:scale-95 focus:outline-none focus:ring-4 focus:ring-slate-500 cursor-pointer">
+                    <span class="text-xl mr-2" id="toggle-meaning-icon">👁️</span>
+                    <span id="toggle-meaning-text" class="text-base sm:text-xl font-bold text-indigo-300">뜻 보기</span>
+                </button>
+            </div>
+
+            <!-- 뜻 영역 -->
+            <div class="w-full bg-slate-800/70 border border-slate-700/60 rounded-2xl p-5 sm:p-6 text-center mb-6 sm:mb-8 shadow-xl backdrop-blur-sm">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">뜻 (Meaning)</span>
+                    <span id="meaning-status-text" class="text-xs text-slate-400 font-semibold">버튼을 누르면 뜻이 공개됩니다</span>
+                </div>
+                <div id="meaning-display" class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-500 tracking-wide py-2 blur-sm select-none transition-all duration-300 hidden">
+                    ???
+                </div>
+            </div>
+
+            <!-- 미암기 / 완료 버튼 -->
+            <div id="choice-buttons" class="grid grid-cols-2 gap-3 sm:gap-4 w-full">
+                <button onclick="recordStatus(false)" class="flex flex-col items-center justify-center p-4 sm:p-5 bg-rose-950/40 hover:bg-rose-900/60 border-2 border-rose-700/60 rounded-2xl transition-all duration-200 active:scale-95 group shadow-lg cursor-pointer">
+                    <span class="text-2xl sm:text-3xl mb-1">❌</span>
+                    <span class="text-lg sm:text-xl font-bold text-rose-300 group-hover:text-rose-200">미암기</span>
+                    <span class="text-[10px] sm:text-xs text-rose-400/80 mt-1">다시 학습 필요</span>
+                </button>
+                <button onclick="recordStatus(true)" class="flex flex-col items-center justify-center p-4 sm:p-5 bg-emerald-950/40 hover:bg-emerald-900/60 border-2 border-emerald-700/60 rounded-2xl transition-all duration-200 active:scale-95 group shadow-lg cursor-pointer">
+                    <span class="text-2xl sm:text-3xl mb-1">✅</span>
+                    <span class="text-lg sm:text-xl font-bold text-emerald-300 group-hover:text-emerald-200">완료</span>
+                    <span class="text-[10px] sm:text-xs text-emerald-400/80 mt-1">확실히 암기함</span>
+                </button>
+            </div>
+
+            <!-- 다음 단어 이동 및 그만하기 버튼 영역 -->
+            <div id="next-container" class="w-full hidden mt-4 flex flex-col sm:flex-row gap-3">
+                <button onclick="goToNextWord()" class="flex-1 py-3.5 sm:py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg sm:text-xl rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 animate-bounce cursor-pointer active:scale-95">
+                    <span>다음 단어</span>
+                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                </button>
+                <button onclick="stopAndShowSummary()" class="py-3.5 sm:py-4 px-6 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-base sm:text-lg rounded-2xl shadow-xl transition-all flex items-center justify-center space-x-2 cursor-pointer active:scale-95">
+                    <span>그만하기</span>
+                    <span>⏹️</span>
+                </button>
+            </div>
+
+            <!-- 단축키 안내 -->
+            <div class="mt-6 text-xs text-slate-500 text-center hidden sm:block">
+                단축키: <kbd class="bg-slate-800 px-2 py-1 rounded text-slate-400">1</kbd> 미암기 &nbsp;|&nbsp; <kbd class="bg-slate-800 px-2 py-1 rounded text-slate-400">2</kbd> 완료 &nbsp;|&nbsp; <kbd class="bg-slate-800 px-2 py-1 rounded text-slate-400">T</kbd> 뜻보기 &nbsp;|&nbsp; <kbd class="bg-slate-800 px-2 py-1 rounded text-slate-400">Space</kbd> 발음듣기 &nbsp;|&nbsp; <kbd class="bg-slate-800 px-2 py-1 rounded text-slate-400">Enter</kbd> 다음
+            </div>
+        </div>
+
+        <div id="summary-container" class="w-full hidden flex flex-col items-center">
+            <div class="bg-slate-800/80 border border-slate-700 rounded-3xl p-6 sm:p-8 w-full shadow-2xl text-center mb-6">
+                <div class="text-4xl sm:text-5xl mb-3">🎉</div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">학습이 완료되었습니다!</h2>
+                <p class="text-sm sm:text-base text-slate-400 mb-6">오늘 암기한 단어의 결과를 확인해보세요.</p>
+
+                <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6 sm:mb-8">
+                    <div class="bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-slate-700">
+                        <div class="text-[10px] sm:text-xs text-slate-400 font-semibold mb-1">학습한 단어</div>
+                        <div id="stat-total" class="text-xl sm:text-3xl font-black text-indigo-400">100</div>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-emerald-900/50">
+                        <div class="text-[10px] sm:text-xs text-emerald-400 font-semibold mb-1">이번 회차 완료</div>
+                        <div id="stat-completed" class="text-xl sm:text-3xl font-black text-emerald-400">0</div>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-rose-900/50">
+                        <div class="text-[10px] sm:text-xs text-rose-400 font-semibold mb-1">미암기</div>
+                        <div id="stat-uncompleted" class="text-xl sm:text-3xl font-black text-rose-400">0</div>
+                    </div>
+                </div>
+
+                <button onclick="restartApp()" class="w-full py-3.5 sm:py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl shadow-lg transition-all text-base sm:text-lg cursor-pointer active:scale-95">
+                    🔄 처음으로 돌아가기
+                </button>
+            </div>
+
+            <div class="w-full bg-slate-800/50 border border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <h3 class="text-base sm:text-lg font-bold text-rose-400 mb-4 flex items-center">
+                    <span class="mr-2">📋</span> 이번 회차 미암기 단어 목록 (<span id="uncompleted-count-badge">0</span>개)
+                </h3>
+                <div id="uncompleted-list" class="max-h-64 sm:max-h-80 overflow-y-auto pr-2 space-y-2">
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 전체 단어 보기 모달 (All Words Modal) -->
+    <div id="all-words-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-2xl w-full p-6 shadow-2xl flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-700">
+                <h3 class="text-xl font-bold text-white flex items-center">
+                    <span class="mr-2">📚</span> 전체 단어 및 암기 상태 (100개)
+                </h3>
+                <button onclick="closeAllWordsModal()" class="text-slate-400 hover:text-white p-1 rounded-lg transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 단어 검색창 -->
+            <div class="mb-4">
+                <input type="text" id="word-search-input" oninput="filterAllWords()" placeholder="🔍 단어 또는 뜻 검색..." class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 text-sm">
+            </div>
+
+            <!-- 단어 목록 스크롤 영역 -->
+            <div id="all-words-list" class="flex-grow overflow-y-auto pr-2 space-y-2">
+                <!-- 동적 렌더링 -->
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-700 text-right">
+                <button onclick="closeAllWordsModal()" class="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition cursor-pointer active:scale-95 text-sm">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-500 border-t border-slate-800">
+        Day 21 영단어 학습 웹 애플리케이션 &copy; 2026
+    </footer>
+
+    <script>
+        // 사용자가 제공한 정확한 100개 단어 데이터셋
+        const originalVocabData = [
+            { id: 1, word: "elect", meaning: "선거하다, 선출하다" },
+            { id: 2, word: "choose", meaning: "고르다, 선택하다" },
+            { id: 3, word: "pick", meaning: "고르다, 선택하다" },
+            { id: 4, word: "election", meaning: "선거" },
+            { id: 5, word: "congratulation", meaning: "축하" },
+            { id: 6, word: "chance", meaning: "기회" },
+            { id: 7, word: "opportunity", meaning: "기회" },
+            { id: 8, word: "upset", meaning: "화가 난, 속상한" },
+            { id: 9, word: "main", meaning: "주된, 중요한" },
+            { id: 10, word: "major", meaning: "주된, 중요한" },
+            { id: 11, word: "primary", meaning: "주된, 중요한" },
+            { id: 12, word: "principle", meaning: "주된, 중요한" },
+            { id: 13, word: "chief", meaning: "주된, 중요한" },
+            { id: 14, word: "role", meaning: "역할, 배역" },
+            { id: 15, word: "part", meaning: "역할" },
+            { id: 16, word: "unfortunately", meaning: "불행하게도" },
+            { id: 17, word: "unluckily", meaning: "불행하게도" },
+            { id: 18, word: "by misfortune", meaning: "불행하게도" },
+            { id: 19, word: "disappointed", meaning: "실망한" },
+            { id: 20, word: "anyway", meaning: "어쨌든, 그런데" },
+            { id: 21, word: "in any case", meaning: "어쨌든, 그런데" },
+            { id: 22, word: "practice", meaning: "연습, 연습하다" },
+            { id: 23, word: "rehearse", meaning: "연습하다" },
+            { id: 24, word: "lucky", meaning: "운좋은" },
+            { id: 25, word: "antique", meaning: "(귀중한) 골동품인" },
+            { id: 26, word: "furniture", meaning: "가구" },
+            { id: 27, word: "dealer", meaning: "판매상, 중개인" },
+            { id: 28, word: "knock", meaning: "두드리다, 노크하다" },
+            { id: 29, word: "valuable", meaning: "귀중한" },
+            { id: 30, word: "invaluable", meaning: "귀중한" },
+            { id: 31, word: "priceless", meaning: "귀중한" },
+            { id: 32, word: "worthy", meaning: "귀중한" },
+            { id: 33, word: "useless", meaning: "쓸모없는" },
+            { id: 34, word: "worthless", meaning: "쓸모없는" },
+            { id: 35, word: "secret", meaning: "비밀" },
+            { id: 36, word: "simple", meaning: "단순한, 간단한" },
+            { id: 37, word: "brief", meaning: "간단한" },
+            { id: 38, word: "cheaply", meaning: "싸게, 저렴하게" },
+            { id: 39, word: "another", meaning: "또 하나의" },
+            { id: 40, word: "owner", meaning: "소유주, 주인" },
+            { id: 41, word: "possessor", meaning: "주인" },
+            { id: 42, word: "nothing", meaning: "아무것도 (···아니다·없다)" },
+            { id: 43, word: "move", meaning: "이동하다" },
+            { id: 44, word: "travel", meaning: "이동하다" },
+            { id: 45, word: "displace", meaning: "이동하다" },
+            { id: 46, word: "migrate", meaning: "이동하다" },
+            { id: 47, word: "transfer", meaning: "이동하다" },
+            { id: 48, word: "carry", meaning: "이동하다" },
+            { id: 49, word: "thing", meaning: "물건" },
+            { id: 50, word: "object", meaning: "물건" },
+            { id: 51, word: "reproduction", meaning: "복제품" },
+            { id: 52, word: "copy", meaning: "복제품" },
+            { id: 53, word: "worth", meaning: "가치가 있는" },
+            { id: 54, word: "win", meaning: "획득하다" },
+            { id: 55, word: "gain", meaning: "획득하다" },
+            { id: 56, word: "add", meaning: "추가하다, 덧붙이다" },
+            { id: 57, word: "subtract", meaning: "빼다" },
+            { id: 58, word: "attach", meaning: "붙이다, 첨부하다" },
+            { id: 59, word: "detach", meaning: "떼어내다" },
+            { id: 60, word: "remove", meaning: "제거하다" },
+            { id: 61, word: "attach A to B", meaning: "A를 B에 붙이다" },
+            { id: 62, word: "final", meaning: "마지막의" },
+            { id: 63, word: "last", meaning: "마지막의" },
+            { id: 64, word: "offer", meaning: "제안" },
+            { id: 65, word: "proposal", meaning: "제안" },
+            { id: 66, word: "suggestion", meaning: "제안" },
+            { id: 67, word: "luck", meaning: "행운, 운" },
+            { id: 68, word: "fortune", meaning: "행운, 운" },
+            { id: 69, word: "dream of", meaning: "~을 꿈꾸다" },
+            { id: 70, word: "pay", meaning: "지불하다" },
+            { id: 71, word: "saw", meaning: "톱, 톱질하다" },
+            { id: 72, word: "sew", meaning: "꿰매다" },
+            { id: 73, word: "worry", meaning: "걱정" },
+            { id: 74, word: "concern", meaning: "걱정" },
+            { id: 75, word: "anxiety", meaning: "걱정" },
+            { id: 76, word: "favor", meaning: "호의, 친절" },
+            { id: 77, word: "goodwill", meaning: "호의" },
+            { id: 78, word: "charge for", meaning: "청구하다" },
+            { id: 79, word: "claim", meaning: "청구하다" },
+            { id: 80, word: "be proud of", meaning: "~을 자랑스러워하다" },
+            { id: 81, word: "self-esteem", meaning: "자긍심, 자부심" },
+            { id: 82, word: "self-confidence", meaning: "자긍심, 자부심" },
+            { id: 83, word: "do one's best", meaning: "최선을 다하다" },
+            { id: 84, word: "take medicine", meaning: "약을 먹다" },
+            { id: 85, word: "be known for", meaning: "~로 알려져 있다" },
+            { id: 86, word: "be known to", meaning: "~에게 알려져 있다" },
+            { id: 87, word: "be known as", meaning: "~로서 알려져 있다" },
+            { id: 88, word: "at a low/high price", meaning: "낮은(높은) 가격으로" },
+            { id: 89, word: "knock on", meaning: "~을 두드리다" },
+            { id: 90, word: "take advantage of", meaning: "~을 이용하다" },
+            { id: 91, word: "utilize", meaning: "~을 이용하다" },
+            { id: 92, word: "make use of", meaning: "~을 이용하다" },
+            { id: 93, word: "employ", meaning: "~을 이용하다" },
+            { id: 94, word: "take A out of B", meaning: "A를 B에서 꺼내다" },
+            { id: 95, word: "take a look", meaning: "~을 한번 보다" },
+            { id: 96, word: "fall over", meaning: "넘어지다" },
+            { id: 97, word: "with a straight face", meaning: "정색하며, 시치미떼고" },
+            { id: 98, word: "cut off", meaning: "~을 잘라내다" },
+            { id: 99, word: "can't help -ing", meaning: "~하지 않을 수 없다" },
+            { id: 100, word: "cannot but R", meaning: "~하지 않을 수 없다" }
+        ];
+
+        let vocabData = [];
+        let currentIndex = 0;
+        let userResults = {}; 
+        let isAnswered = false;
+        let isMeaningRevealed = false;
+
+        function startLearning(isRandom) {
+            let baseData = [...originalVocabData];
+            
+            // 1. 이미 암기 완료한 단어 건너뛰기 옵션 처리
+            const skipCompleted = document.getElementById('skip-completed-checkbox').checked;
+            let completedSet = JSON.parse(localStorage.getItem('completedVocabIds') || '[]');
+            
+            if (skipCompleted) {
+                baseData = baseData.filter(item => !completedSet.includes(item.id));
+            }
+
+            if (baseData.length === 0) {
+                alert('학습할 단어가 없습니다! 모든 단어를 이미 암기 완료하셨거나 초기화가 필요합니다.');
+                return;
+            }
+
+            // 2. 시작 단어 번호 위치부터 시작하도록 처리
+            const startNumInput = parseInt(document.getElementById('start-number-input').value) || 1;
+            
+            if (!isRandom) {
+                // 순서대로 학습: 입력한 시작 번호(id) 이상인 단어부터 필터링
+                const startIndex = baseData.findIndex(item => item.id >= startNumInput);
+                if (startIndex !== -1) {
+                    baseData = baseData.slice(startIndex);
+                } else {
+                    baseData = [];
+                }
+            } else {
+                // 랜덤 학습
+                for (let i = baseData.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [baseData[i], baseData[j]] = [baseData[j], baseData[i]];
+                }
+            }
+
+            if (baseData.length === 0) {
+                alert('설정한 시작 번호 이후에 학습할 단어가 없습니다.');
+                return;
+            }
+
+            vocabData = baseData;
+            currentIndex = 0;
+            userResults = {};
+
+            document.getElementById('mode-select-container').classList.add('hidden');
+            document.getElementById('study-container').classList.remove('hidden');
+            document.getElementById('progress-indicator').classList.remove('hidden');
+
+            renderCurrentWord();
+        }
+
+        // 암기 완료 기록 초기화 함수
+        function resetCompletedMemory() {
+            if (confirm('저장된 암기 완료 기록을 모두 초기화하시겠습니까?')) {
+                localStorage.removeItem('completedVocabIds');
+                alert('암기 완료 기록이 초기화되었습니다.');
+            }
+        }
+
+        function renderCurrentWord() {
+            if (currentIndex >= vocabData.length) {
+                showSummaryPage();
+                return;
+            }
+
+            isAnswered = false;
+            isMeaningRevealed = false;
+            const currentItem = vocabData[currentIndex];
+            
+            document.getElementById('progress-indicator').innerText = `${currentIndex + 1} / ${vocabData.length}`;
+            document.getElementById('word-meta').innerText = `Word #${currentItem.id}`;
+            document.getElementById('word-display').innerText = currentItem.word;
+            
+            const meaningEl = document.getElementById('meaning-display');
+            meaningEl.innerText = currentItem.meaning;
+            meaningEl.classList.add('blur-sm', 'select-none', 'text-slate-500', 'hidden');
+            meaningEl.classList.remove('text-indigo-300', 'text-emerald-400');
+            
+            document.getElementById('meaning-status-text').innerText = '버튼을 누르면 뜻이 공개됩니다';
+
+            updateToggleMeaningButtonUI(false);
+
+            document.getElementById('choice-buttons').classList.remove('hidden');
+            document.getElementById('next-container').classList.add('hidden');
+
+            document.getElementById('study-container').classList.remove('hidden');
+            document.getElementById('summary-container').classList.add('hidden');
+
+            setTimeout(() => {
+                playCurrentAudio();
+            }, 300);
+        }
+
+        function toggleMeaning() {
+            if (isAnswered) return;
+
+            isMeaningRevealed = !isMeaningRevealed;
+            const meaningEl = document.getElementById('meaning-display');
+            const currentItem = vocabData[currentIndex];
+
+            if (isMeaningRevealed) {
+                meaningEl.classList.remove('blur-sm', 'select-none', 'text-slate-500', 'hidden');
+                meaningEl.classList.add('text-indigo-300');
+                document.getElementById('meaning-status-text').innerText = '뜻이 공개되었습니다';
+                speakKoreanText(currentItem.meaning);
+            } else {
+                meaningEl.classList.add('blur-sm', 'select-none', 'text-slate-500', 'hidden');
+                meaningEl.classList.remove('text-indigo-300');
+                document.getElementById('meaning-status-text').innerText = '버튼을 누르면 뜻이 공개됩니다';
+            }
+
+            updateToggleMeaningButtonUI(isMeaningRevealed);
+        }
+
+        function updateToggleMeaningButtonUI(revealed) {
+            const btnText = document.getElementById('toggle-meaning-text');
+            const btnIcon = document.getElementById('toggle-meaning-icon');
+            if (revealed) {
+                btnText.innerText = '뜻 가리기';
+                btnIcon.innerText = '🙈';
+            } else {
+                btnText.innerText = '뜻 보기';
+                btnIcon.innerText = '👁️';
+            }
+        }
+
+        function getPreferredFemaleEnglishVoice() {
+            if (!('speechSynthesis' in window)) return null;
+
+            const voices = window.speechSynthesis.getVoices();
+            const englishVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+
+            const femalePatterns = [
+                'female', 'samantha', 'karen', 'moira', 'tessa', 'victoria',
+                'zira', 'susan', 'hazel', 'siri', 'google us english',
+                'google uk english female', 'ava', 'allison'
+            ];
+
+            const femaleVoice = englishVoices.find(v => {
+                const name = v.name.toLowerCase();
+                return femalePatterns.some(pattern => name.includes(pattern));
+            });
+
+            if (femaleVoice) return femaleVoice;
+
+            const preferredEnglishVoice = englishVoices.find(v => {
+                const name = v.name.toLowerCase();
+                return name.includes('google') || name.includes('microsoft');
+            });
+
+            return preferredEnglishVoice || englishVoices.find(v => v.lang.toLowerCase() === 'en-us') || englishVoices[0] || null;
+        }
+
+        function speakEnglishWord(word) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(word);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.05;
+
+                const voice = getPreferredFemaleEnglishVoice();
+                if (voice) {
+                    utterance.voice = voice;
+                    utterance.lang = voice.lang;
+                }
+
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakKoreanText(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ko-KR';
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+
+                const voices = window.speechSynthesis.getVoices();
+                const koreanVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('ko'));
+                if (koreanVoice) {
+                    utterance.voice = koreanVoice;
+                }
+
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function playCurrentAudio() {
+            const currentItem = vocabData[currentIndex];
+            speakEnglishWord(currentItem.word);
+        }
+
+        // 암기 상태 기록 및 localStorage 저장
+        function recordStatus(isCompleted) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            userResults[currentIndex] = isCompleted;
+            const currentItem = vocabData[currentIndex];
+
+            let completedSet = JSON.parse(localStorage.getItem('completedVocabIds') || '[]');
+            if (isCompleted) {
+                if (!completedSet.includes(currentItem.id)) {
+                    completedSet.push(currentItem.id);
+                }
+            } else {
+                completedSet = completedSet.filter(id => id !== currentItem.id);
+            }
+            localStorage.setItem('completedVocabIds', JSON.stringify(completedSet));
+
+            const meaningEl = document.getElementById('meaning-display');
+            meaningEl.classList.remove('blur-sm', 'select-none', 'text-slate-500', 'text-indigo-300', 'hidden');
+            meaningEl.classList.add('text-emerald-400');
+            
+            document.getElementById('meaning-status-text').innerText = isCompleted ? '✅ 완료로 체크되었습니다 (저장됨)' : '❌ 미암기로 체크되었습니다';
+
+            document.getElementById('choice-buttons').classList.add('hidden');
+            document.getElementById('next-container').classList.remove('hidden');
+        }
+
+        function goToNextWord() {
+            currentIndex++;
+            renderCurrentWord();
+        }
+
+        function stopAndShowSummary() {
+            vocabData = vocabData.slice(0, currentIndex + 1);
+            showSummaryPage();
+        }
+
+        function showSummaryPage() {
+            document.getElementById('study-container').classList.add('hidden');
+            document.getElementById('summary-container').classList.remove('hidden');
+            document.getElementById('progress-indicator').innerText = '학습 완료';
+
+            let completedCount = 0;
+            let uncompletedListHTML = '';
+            let uncompletedCount = 0;
+
+            vocabData.forEach((item, index) => {
+                const status = userResults[index];
+                if (status === true) {
+                    completedCount++;
+                } else {
+                    uncompletedCount++;
+                    uncompletedListHTML += `
+                        <div class="flex justify-between items-center bg-slate-900/70 p-3.5 rounded-xl border border-rose-900/30 hover:border-rose-700/50 transition">
+                            <div class="flex items-center space-x-3 truncate mr-2">
+                                <span class="text-xs font-bold text-slate-500 w-8 shrink-0">#${item.id}</span>
+                                <span class="text-base sm:text-lg font-bold text-white truncate">${item.word}</span>
+                                <span class="text-xs sm:text-sm text-slate-400 truncate">(${item.meaning})</span>
+                            </div>
+                            <button onclick="playSpecificAudio('${item.word}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-semibold rounded-lg transition flex items-center shrink-0 cursor-pointer active:scale-95">
+                                🔊 듣기
+                            </button>
+                        </div>
+                    `;
+                }
+            });
+
+            document.getElementById('stat-total').innerText = vocabData.length;
+            document.getElementById('stat-completed').innerText = completedCount;
+            document.getElementById('stat-uncompleted').innerText = uncompletedCount;
+            document.getElementById('uncompleted-count-badge').innerText = uncompletedCount;
+
+            const listContainer = document.getElementById('uncompleted-list');
+            if (uncompletedCount === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-8 text-emerald-400 font-semibold text-sm sm:text-base">
+                        🎉 이번 학습에서 모든 단어를 완벽하게 암기하셨습니다!
+                    </div>
+                `;
+            } else {
+                listContainer.innerHTML = uncompletedListHTML;
+            }
+        }
+
+        function playSpecificAudio(word) {
+            speakEnglishWord(word);
+        }
+
+        function restartApp() {
+            document.getElementById('summary-container').classList.add('hidden');
+            document.getElementById('mode-select-container').classList.remove('hidden');
+            document.getElementById('progress-indicator').classList.add('hidden');
+        }
+
+        // 전체 단어 보기 모달 제어 함수들 (암기 상태 표시 포함)
+        function openAllWordsModal() {
+            document.getElementById('word-search-input').value = '';
+            renderAllWordsList(originalVocabData);
+            document.getElementById('all-words-modal').classList.remove('hidden');
+        }
+
+        function closeAllWordsModal() {
+            document.getElementById('all-words-modal').classList.add('hidden');
+        }
+
+        function renderAllWordsList(list) {
+            const container = document.getElementById('all-words-list');
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-slate-500 text-sm">검색 결과가 없습니다.</div>`;
+                return;
+            }
+
+            let completedSet = JSON.parse(localStorage.getItem('completedVocabIds') || '[]');
+
+            let html = '';
+            list.forEach(item => {
+                const isCompleted = completedSet.includes(item.id);
+                const badgeHTML = isCompleted 
+                    ? `<span class="text-[10px] bg-emerald-950/80 text-emerald-400 px-2 py-0.5 rounded-md border border-emerald-800/50 font-semibold shrink-0">완료됨</span>` 
+                    : `<span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-md border border-slate-700 shrink-0">학습 전</span>`;
+
+                html += `
+                    <div class="flex justify-between items-center bg-slate-900/70 p-3 rounded-xl border border-slate-700/60 hover:border-indigo-500/50 transition">
+                        <div class="flex items-center space-x-3 truncate mr-2">
+                            <span class="text-xs font-bold text-slate-500 w-8 shrink-0">#${item.id}</span>
+                            <span class="text-base font-bold text-white truncate">${item.word}</span>
+                            <span class="text-xs sm:text-sm text-indigo-300 truncate">(${item.meaning})</span>
+                            ${badgeHTML}
+                        </div>
+                        <button onclick="playSpecificAudio('${item.word}')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-semibold rounded-lg transition flex items-center shrink-0 cursor-pointer active:scale-95">
+                            🔊 듣기
+                        </button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function filterAllWords() {
+            const query = document.getElementById('word-search-input').value.toLowerCase().trim();
+            const filtered = originalVocabData.filter(item => 
+                item.word.toLowerCase().includes(query) || item.meaning.includes(query)
+            );
+            renderAllWordsList(filtered);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const studyContainer = document.getElementById('study-container');
+            const modalOpen = !document.getElementById('all-words-modal').classList.contains('hidden');
+
+            if (modalOpen) {
+                if (e.key === 'Escape') {
+                    closeAllWordsModal();
+                }
+                return;
+            }
+
+            if (studyContainer.classList.contains('hidden')) return;
+
+            if (!isAnswered) {
+                if (e.key === '1') {
+                    recordStatus(false);
+                } else if (e.key === '2') {
+                    recordStatus(true);
+                } else if (e.key.toLowerCase() === 't') {
+                    toggleMeaning();
+                } else if (e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    playCurrentAudio();
+                }
+            } else {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    goToNextWord();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
